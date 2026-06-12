@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter_heritage_mada/services/api_service.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import 'package:flutter_heritage_mada/screens/add_place_screen.dart';
+import 'package:flutter_heritage_mada/widgets/custom_drawer.dart'; // Importation du nouveau menu séparé
 import './place_details_bottom_sheet.dart';
 import './place_search_delegate.dart';
 
@@ -19,13 +20,12 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   final MapController _mapController = MapController();
   late Future<List<Place>> _placesFuture;
   List<Place> _allPlaces = [];
-  String _currentRoute = 'carte';
 
   bool _isSelectionMode = false;
   LatLng? _temporaryPoint;
 
   static const Color terracotta = Color(0xFFA63D40);
-  static const Color creamBackground = Color(0xF8F5F2);
+  static const Color creamBackground = Color(0xFFF8F5F2);
   static const Color darkText = Color(0xFF2B2B2B);
   static const Color greenAccent = Color(0xFF5E8C61);
 
@@ -35,19 +35,31 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     _loadPlaces();
   }
 
+  // Interception et mapping des structures brutes en instances de classe 'Place'
   void _loadPlaces() {
     setState(() {
-      _placesFuture = _apiService.fetchPlaces().then((places) => _allPlaces = places);
+      _placesFuture = _apiService.fetchPlaces().then((rawList) {
+        final typedList = rawList.map((json) => Place.fromJson(json as Map<String, dynamic>)).toList();
+        _allPlaces = typedList;
+        return typedList;
+      });
     });
   }
 
+  // Préservation du style de conteneur d'affichage uniforme pour l'ensemble des écrans
   void _openPlaceDetails(Place place) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withOpacity(0.15),
-      builder: (_) => PlaceDetailsBottomSheet(place: place),
+      builder: (_) => Container(
+        decoration: const BoxDecoration(
+          color: creamBackground,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: PlaceDetailsBottomSheet(place: place),
+      ),
     );
   }
 
@@ -106,35 +118,10 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      drawer: Drawer(
-        elevation: 0,
-        width: MediaQuery.of(context).size.width * 0.75,
-        backgroundColor: creamBackground,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(24))),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 10),
-                const Text('HERITAGE MADA', style: TextStyle(color: terracotta, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                Text('Patrimoine de Madagascar', style: TextStyle(color: darkText.withOpacity(0.5), fontSize: 12)),
-                const SizedBox(height: 32),
-                _buildDrawerItem(Icons.map_outlined, 'Carte des sites', 'carte', () => Navigator.pop(context)),
-                const SizedBox(height: 8),
-                _buildDrawerItem(Icons.sync_rounded, 'Synchroniser', 'sync', () {
-                  Navigator.pop(context);
-                  _loadPlaces();
-                }),
-                const Spacer(),
-                Divider(color: darkText.withOpacity(0.08)),
-                Text('Version 1.0.0', style: TextStyle(color: darkText.withOpacity(0.3), fontSize: 11)),
-              ],
-            ),
-          ),
-        ),
-      ),
+      
+      // Intégration du composant externe modulaire et élégant
+      drawer: const CustomDrawer(currentPage: 'Accueil'),
+      
       body: Stack(
         children: [
           FutureBuilder<List<Place>>(
@@ -248,21 +235,6 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
           child: Icon(icon, color: Colors.white, size: 11),
         ),
       ],
-    );
-  }
-
-  Widget _buildDrawerItem(IconData icon, String label, String routeId, VoidCallback onTap) {
-    final bool isActive = _currentRoute == routeId;
-    return ListTile(
-      selected: isActive,
-      selectedTileColor: terracotta.withOpacity(0.06),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      leading: Icon(icon, color: isActive ? terracotta : darkText.withOpacity(0.6), size: 20),
-      title: Text(label, style: TextStyle(color: isActive ? terracotta : darkText, fontSize: 14, fontWeight: isActive ? FontWeight.w700 : FontWeight.w500)),
-      onTap: () {
-        setState(() => _currentRoute = routeId);
-        onTap();
-      },
     );
   }
 }

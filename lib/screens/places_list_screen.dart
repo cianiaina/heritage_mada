@@ -25,9 +25,12 @@ class _PlaceListScreenState extends State<PlaceListScreen> {
     _loadPlaces();
   }
 
+  // Conversion et mapping de la réponse brute vers des objets typés 'Place'
   void _loadPlaces() {
     setState(() {
-      _placesFuture = _apiService.fetchPlaces();
+      _placesFuture = _apiService.fetchPlaces().then((rawList) {
+        return rawList.map((json) => Place.fromJson(json as Map<String, dynamic>)).toList();
+      });
     });
   }
 
