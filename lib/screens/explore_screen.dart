@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/place_image.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import 'package:flutter_heritage_mada/services/api_service.dart';
 import 'package:flutter_heritage_mada/widgets/custom_drawer.dart'; // Ajuste si nécessaire
@@ -163,8 +164,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               child: ClipRRect(
                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                                 child: place.imageUrl.isNotEmpty
-                                    ? Image.network(
-                                        place.imageUrl,
+                                    ? PlaceImage(
+                                        imageUrl: place.imageUrl,
                                         width: double.infinity,
                                         fit: BoxFit.cover,
                                         errorBuilder: (context, error, stackTrace) =>

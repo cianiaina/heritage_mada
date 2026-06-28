@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/place_image.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import 'package:flutter_heritage_mada/services/api_service.dart';
 
@@ -104,8 +105,8 @@ class _VisitedScreenState extends State<VisitedScreen> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: place.imageUrl.isNotEmpty
-                            ? Image.network(
-                                place.imageUrl,
+                            ? PlaceImage(
+                                imageUrl: place.imageUrl,
                                 width: 70,
                                 height: 70,
                                 fit: BoxFit.cover,

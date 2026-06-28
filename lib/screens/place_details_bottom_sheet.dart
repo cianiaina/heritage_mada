@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/place_image.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import '../services/api_service.dart';
 
@@ -71,8 +72,8 @@ class _PlaceDetailsBottomSheetState extends State<PlaceDetailsBottomSheet> {
                   children: [
                     ClipRRect(
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                      child: Image.network(
-                        widget.place.imageUrl,
+                      child: PlaceImage(
+                        imageUrl: widget.place.imageUrl,
                         height: 220,
                         width: double.infinity,
                         fit: BoxFit.cover,

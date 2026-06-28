@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/place_image.dart';
 import 'package:flutter_heritage_mada/services/api_service.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import 'package:flutter_heritage_mada/widgets/custom_drawer.dart';
@@ -109,8 +110,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          place.imageUrl,
+                        child: PlaceImage(
+                          imageUrl: place.imageUrl,
                           width: 70,
                           height: 70,
                           fit: BoxFit.cover,
