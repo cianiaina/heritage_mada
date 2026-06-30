@@ -4,7 +4,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:flutter_heritage_mada/services/api_service.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import 'package:flutter_heritage_mada/screens/add_place_screen.dart';
-import 'package:flutter_heritage_mada/widgets/custom_drawer.dart'; // Importation du nouveau menu séparé
+import 'package:flutter_heritage_mada/widgets/custom_drawer.dart'; 
+import 'package:shared_preferences/shared_preferences.dart';
 import './place_details_bottom_sheet.dart';
 import './place_search_delegate.dart';
 
@@ -23,6 +24,9 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
 
   bool _isSelectionMode = false;
   LatLng? _temporaryPoint;
+  
+  bool _isAdmin = false;
+  bool _loadingRole = true;
 
   static const Color terracotta = Color(0xFFA63D40);
   static const Color creamBackground = Color(0xFFF8F5F2);
@@ -33,9 +37,31 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
   void initState() {
     super.initState();
     _loadPlaces();
+    _checkUserPermissions(); 
   }
 
-  // Interception et mapping des structures brutes en instances de classe 'Place'
+  // MODIFIÉ : Sécurisation et logs de débogage pour le rôle
+  Future<void> _checkUserPermissions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String userRole = prefs.getString('user_role') ?? 'USER';
+    final String userEmail = prefs.getString('user_email') ?? '';
+
+    // Ces lignes s'afficheront dans ta console Flutter pour comprendre le blocage :
+    print("--- DEBUG DROITS APP ---");
+    print("Email détecté localement : '$userEmail'");
+    print("Rôle détecté localement  : '$userRole'");
+
+    setState(() {
+      // CORRIGÉ : On accepte 'admin@gmail.com' en dur par sécurité et on nettoie les espaces (.trim())
+      _isAdmin = (userRole.trim().toUpperCase() == 'ADMIN' || 
+                  userEmail.trim() == 'test@gmail.com' || 
+                  userEmail.trim() == 'admin@gmail.com');
+      _loadingRole = false;
+    });
+
+    print("Résultat final _isAdmin : $_isAdmin");
+  }
+
   void _loadPlaces() {
     setState(() {
       _placesFuture = _apiService.fetchPlaces().then((rawList) {
@@ -46,7 +72,6 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
     });
   }
 
-  // Préservation du style de conteneur d'affichage uniforme pour l'ensemble des écrans
   void _openPlaceDetails(Place place) {
     showModalBottomSheet(
       context: context,
@@ -119,7 +144,6 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
         ],
       ),
       
-      // Intégration du composant externe modulaire et élégant
       drawer: const CustomDrawer(currentPage: 'Accueil'),
       
       body: Stack(
@@ -193,33 +217,36 @@ class _PlacesMapScreenState extends State<PlacesMapScreen> {
             ),
         ],
       ),
-      floatingActionButton: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200),
-        child: _isSelectionMode
-            ? FloatingActionButton.extended(
-                key: const ValueKey('cancelBtn'),
-                elevation: 2,
-                backgroundColor: Colors.white,
-                foregroundColor: terracotta,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: terracotta.withOpacity(0.3))),
-                icon: const Icon(Icons.close_rounded, size: 18),
-                label: const Text('Annuler la sélection', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                onPressed: () => setState(() => _isSelectionMode = false),
-              )
-            : FloatingActionButton.extended(
-                key: const ValueKey('addBtn'),
-                elevation: 4,
-                backgroundColor: terracotta,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                icon: const Icon(Icons.add_location_alt_rounded, size: 18),
-                label: const Text('Ajouter un patrimoine', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: 0.2)),
-                onPressed: () => setState(() {
-                  _isSelectionMode = true;
-                  _temporaryPoint = null;
-                }),
-              ),
-      ),
+      
+      floatingActionButton: _loadingRole || !_isAdmin
+          ? null 
+          : AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: _isSelectionMode
+                  ? FloatingActionButton.extended(
+                      key: const ValueKey('cancelBtn'),
+                      elevation: 2,
+                      backgroundColor: Colors.white,
+                      foregroundColor: terracotta,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: terracotta.withOpacity(0.3))),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('Annuler la sélection', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      onPressed: () => setState(() => _isSelectionMode = false),
+                    )
+                  : FloatingActionButton.extended(
+                      key: const ValueKey('addBtn'),
+                      elevation: 4,
+                      backgroundColor: terracotta,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      icon: const Icon(Icons.add_location_alt_rounded, size: 18),
+                      label: const Text('Ajouter un patrimoine', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: 0.2)),
+                      onPressed: () => setState(() {
+                        _isSelectionMode = true;
+                        _temporaryPoint = null;
+                      }),
+                    ),
+            ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }

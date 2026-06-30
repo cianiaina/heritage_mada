@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image_picker/image_picker.dart'; // AJOUTÉ : Pour manipuler XFile sur le Web et Mobile
 
 class ApiService {
   // CONFIGURATION POUR CHROME :
   // On utilise localhost pour que le navigateur trouve directement le serveur Dart Frog.
-  final Dio _dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
+  //final Dio _dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
+  final Dio _dio = Dio(BaseOptions(baseUrl: 'http://192.168.1.102:8080'));
   String? _token;
 
   // On récupère le jeton stocké sur la machine s'il existe pour reconnecter l'utilisateur
@@ -20,13 +22,10 @@ class ApiService {
   /// Récupère la liste des patrimoines mis en favoris par l'utilisateur connecté
   Future<List<dynamic>> fetchFavorites() async {
     try {
-      // SÉCURITÉ ESSENTIELLE : Si le token n'est pas encore chargé dans l'instance Dio,
-      // on force une lecture rapide pour éviter la déconnexion asynchrone au démarrage.
       if (!_dio.options.headers.containsKey('Authorization') || _token == null) {
         await initAuth();
       }
 
-      // L'instance _dio inclut maintenant à coup sûr le Token JWT dans les en-têtes
       final response = await _dio.get('/favorites');
       
       if (response.statusCode == 200) {
@@ -41,12 +40,10 @@ class ApiService {
   /// NOUVEAU : Récupère la liste des patrimoines visités par l'utilisateur connecté
   Future<List<dynamic>> fetchVisited() async {
     try {
-      // Sécurité token asynchrone avant l'appel
       if (!_dio.options.headers.containsKey('Authorization') || _token == null) {
         await initAuth();
       }
 
-      // Cible précisément routes/visites/index.dart en GET
       final response = await _dio.get('/visites');
       
       if (response.statusCode == 200) {
@@ -67,15 +64,17 @@ class ApiService {
         final data = response.data as Map<String, dynamic>;
         final token = data['token'] as String;
         
-        // On sauvegarde le jeton sur la machine
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('auth_token', token);
         
-        // MODIFICATION : Sauvegarde locale du nom et de l'e-mail pour l'écran Profil
         if (data['user'] != null) {
           final user = data['user'] as Map<String, dynamic>;
           await prefs.setString('user_email', user['email'] ?? email);
           await prefs.setString('user_name', user['name'] ?? 'Francia');
+          // Optionnel : Sauvegarde du rôle s'il est renvoyé par le serveur lors du login
+          if (user['role'] != null) {
+            await prefs.setString('user_role', user['role']);
+          }
         }
         
         _token = token;
@@ -89,10 +88,9 @@ class ApiService {
     }
   }
 
-  /// NOUVEAU : Envoie la demande de modification du mot de passe au serveur Dart Frog
+  /// Envoie la demande de modification du mot de passe au serveur Dart Frog
   Future<Map<String, dynamic>> changePassword(String oldPassword, String newPassword) async {
     try {
-      // Sécurité token asynchrone avant l'appel
       if (!_dio.options.headers.containsKey('Authorization') || _token == null) {
         await initAuth();
       }
@@ -113,7 +111,6 @@ class ApiService {
       }
       return {'success': false, 'message': 'Une erreur inconnue est survenue.'};
     } on DioException catch (e) {
-      // On extrait proprement le message d'erreur renvoyé par le backend Dart Frog
       final serverMessage = e.response?.data?['error'] ?? 'Impossible de modifier le mot de passe.';
       return {'success': false, 'message': serverMessage};
     } catch (e) {
@@ -134,7 +131,7 @@ class ApiService {
     }
   }
 
-  // Ajoute un nouveau patrimoine historique dans la base de données
+  /// MODIFIÉ : Ajoute un nouveau patrimoine compatible Web (Chrome) et Mobile sans erreur Namespace
   Future<bool> addPlace({
     required String nameFr,
     required String nameMg,
@@ -142,33 +139,55 @@ class ApiService {
     required double latitude,
     required double longitude,
     String category = 'Patrimoine',
-    String imageUrl = '',
+    required XFile? xFile, // Changé de File? imageFile à XFile? xFile pour compatibilité universelle
   }) async {
     try {
-      final response = await _dio.post('/places', data: {
+      if (!_dio.options.headers.containsKey('Authorization') || _token == null) {
+        await initAuth();
+      }
+
+      // Préparation des données textuelles et numériques
+      final Map<String, dynamic> formDataMap = {
         'nameFr': nameFr,
         'nameMg': nameMg,
         'description': description,
         'latitude': latitude,
         'longitude': longitude,
         'category': category,
-        'imageUrl': imageUrl,
-      });
+      };
+
+      // CORRIGÉ POUR LE WEB : Lecture sous forme d'octets binaires (bytes)
+      if (xFile != null) {
+        final bytes = await xFile.readAsBytes();
+        
+        formDataMap['image'] = MultipartFile.fromBytes(
+          bytes,
+          filename: xFile.name, // Nom original du fichier fourni par l'image_picker
+        );
+      }
+
+      final FormData formData = FormData.fromMap(formDataMap);
+
+      // Envoi Multipart au serveur Dart Frog
+      final response = await _dio.post(
+        '/places',
+        data: formData,
+      );
+
       return response.statusCode == 201 || response.statusCode == 200;
-    } catch (_) {
+    } catch (e) {
+      print("Erreur lors de l'ajout du patrimoine : $e");
       return false;
     }
   }
 
-  // CORRIGÉ : Utilise maintenant '/favorites' au lieu de '/places/favorites'
+  // Utilise maintenant '/favorites' au lieu de '/places/favorites'
   Future<bool> toggleFavorite(int placeId, bool isFavorite) async {
     try {
-      // Sécurité token asynchrone avant l'appel
       if (!_dio.options.headers.containsKey('Authorization') || _token == null) {
         await initAuth();
       }
 
-      // L'appel pointe désormais exactement vers routes/favorites/index.dart
       final response = await _dio.post(
         '/favorites',
         data: {'placeId': placeId},
@@ -180,21 +199,20 @@ class ApiService {
     }
   }
 
-  // MODIFIÉ : Pointe désormais sur '/visites' (routes/visites/index.dart)
+  // Pointe désormais sur '/visites' (routes/visites/index.dart)
   Future<bool> markAsVisited(int placeId) async {
     try {
-      // Sécurité token asynchrone avant l'appel
       if (!_dio.options.headers.containsKey('Authorization') || _token == null) {
         await initAuth();
       }
 
-      // Changement d'URL appliqué ici pour cibler ta nouvelle route globale
       final response = await _dio.post('/visites', data: {'placeId': placeId});
       return response.statusCode == 200;
     } catch (_) {
       return false;
     }
   }
+
   /// Enregistre un nouvel utilisateur sur le serveur Dart Frog
   Future<Map<String, dynamic>> register({
     required String name,
@@ -227,9 +245,9 @@ class ApiService {
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
-    // Nettoyage des informations utilisateur
     await prefs.remove('user_email');
     await prefs.remove('user_name');
+    await prefs.remove('user_role');
     _dio.options.headers.remove('Authorization');
     _token = null;
   }

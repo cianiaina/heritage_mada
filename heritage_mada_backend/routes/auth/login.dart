@@ -22,9 +22,9 @@ Future<Response> onRequest(RequestContext context) async {
 
     final conn = await DatabaseClient.connection;
 
-    // CORRECTION : Sélection de "password_hash" à la place de "password"
+    // MODIFICATION : On ajoute "role" à la sélection SQL
     final result = await conn.execute(
-      'SELECT id, name, email, password_hash FROM users WHERE email = \$1',
+      'SELECT id, name, email, password_hash, role FROM users WHERE email = \$1',
       parameters: [email],
     );
 
@@ -34,9 +34,10 @@ Future<Response> onRequest(RequestContext context) async {
 
     final row = result.first;
     final dbId = row[0];
-    final dbName = row[1] ?? 'Utilisateur'; // Sécurité si le nom est null en base de données
+    final dbName = row[1] ?? 'Utilisateur'; 
     final dbEmail = row[2].toString();
-    final dbHashedPassword = row[3].toString(); // Cible correctement le password_hash (index 3)
+    final dbHashedPassword = row[3].toString(); 
+    final dbRole = row[4]?.toString() ?? 'USER'; // MODIFICATION : Extraction du rôle (index 4)
 
     // Vérification du mot de passe avec Crypt
     if (!Crypt(dbHashedPassword).match(password)) {
@@ -47,12 +48,14 @@ Future<Response> onRequest(RequestContext context) async {
     final jwt = JWT({'userId': dbId});
     final token = jwt.sign(SecretKey('CLE_SECRETE_HERITAGE_MADA_2026'), expiresIn: const Duration(days: 7));
 
+    // MODIFICATION : On inclut désormais 'role' dans la réponse JSON envoyée à Flutter
     return Response.json(body: {
       'token': token,
       'user': {
         'id': dbId,
         'name': dbName,
         'email': dbEmail,
+        'role': dbRole, // Transmis proprement à Flutter !
       }
     });
   } catch (e) {

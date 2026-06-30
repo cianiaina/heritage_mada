@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/place_image.dart';
 import 'package:flutter_heritage_mada/models/place_model.dart';
 import 'package:flutter_heritage_mada/services/api_service.dart';
-import 'package:flutter_heritage_mada/widgets/custom_drawer.dart'; // Ajuste si nécessaire
+import 'package:flutter_heritage_mada/widgets/custom_drawer.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -14,10 +14,15 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   final ApiService _apiService = ApiService();
   late Future<List<dynamic>> _placesFuture;
-  
-  // Gestion du filtre de catégorie actif
+
   String _selectedCategory = 'Tout';
-  final List<String> _categories = ['Tout', 'Patrimoine', 'Palais', 'Histoire', 'Nature'];
+  final List<String> _categories = [
+    'Tout',
+    'Site Historique',
+    'Site Sacre',
+    'Site Naturel',
+    'Parc National',
+  ];
 
   @override
   void initState() {
@@ -41,7 +46,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       drawer: const CustomDrawer(currentPage: 'Explorer'),
       body: Column(
         children: [
-          // 1. BARRE HORIZONTALE DES CATÉGORIES
+          // BARRE HORIZONTALE DES CATÉGORIES
           Container(
             height: 60,
             padding: const EdgeInsets.symmetric(vertical: 10),
@@ -71,9 +76,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       color: isSelected ? Colors.transparent : Colors.black12,
                     ),
                     onSelected: (bool selected) {
-                      setState(() {
-                        _selectedCategory = category;
-                      });
+                      setState(() => _selectedCategory = category);
                     },
                   ),
                 );
@@ -81,7 +84,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           ),
 
-          // 2. GRILLE DES MONUMENTS (CONSUME TON API)
+          // GRILLE DES MONUMENTS
           Expanded(
             child: FutureBuilder<List<dynamic>>(
               future: _placesFuture,
@@ -104,24 +107,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 }
 
                 final rawData = snapshot.data ?? [];
-                
-                // Conversion sécurisée en objets Place
+
                 List<Place> allPlaces = rawData
                     .map((json) => Place.fromJson(json as Map<String, dynamic>))
                     .toList();
 
-                // Application du filtre de catégorie dynamique
+                // Filtre : on cherche si la catégorie du lieu CONTIENT le filtre sélectionné
+                // Ex: "Site Sacre & Historique" matche "Site Historique" ET "Site Sacre"
                 if (_selectedCategory != 'Tout') {
-                  allPlaces = allPlaces
-                      .where((place) => place.category.toLowerCase() == _selectedCategory.toLowerCase())
-                      .toList();
+                  allPlaces = allPlaces.where((place) {
+                    final cat = place.category.toLowerCase();
+                    final filter = _selectedCategory.toLowerCase();
+                    return cat.contains(filter) || filter.contains(cat);
+                  }).toList();
                 }
 
                 if (allPlaces.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'Aucun patrimoine dans cette catégorie.',
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.search_off_rounded, size: 48, color: Colors.grey[400]),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Aucun patrimoine dans cette catégorie.',
+                          style: TextStyle(color: Colors.grey, fontSize: 15),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -129,17 +141,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 return GridView.builder(
                   padding: const EdgeInsets.all(16),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,         // 2 colonnes côte à côte
-                    crossAxisSpacing: 14,       // Espace horizontal
-                    mainAxisSpacing: 14,        // Espace vertical
-                    childAspectRatio: 0.82,     // Proportion des cartes
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 14,
+                    mainAxisSpacing: 14,
+                    childAspectRatio: 0.82,
                   ),
                   itemCount: allPlaces.length,
                   itemBuilder: (context, index) {
                     final place = allPlaces[index];
                     return GestureDetector(
                       onTap: () {
-                        // Ici, tu pourras ouvrir ton BottomSheet de détails complets
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text('Clic sur : ${place.nameFr}')),
                         );
@@ -159,10 +170,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Image du monument avec bord arrondi supérieur
                             Expanded(
                               child: ClipRRect(
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(16)),
                                 child: place.imageUrl.isNotEmpty
                                     ? PlaceImage(
                                         imageUrl: place.imageUrl,
@@ -171,17 +182,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                         errorBuilder: (context, error, stackTrace) =>
                                             Container(
                                           color: Colors.grey[200],
-                                          child: const Icon(Icons.broken_image, color: Colors.grey),
+                                          child: const Icon(Icons.broken_image,
+                                              color: Colors.grey),
                                         ),
                                       )
                                     : Container(
                                         color: Colors.grey[200],
-                                        child: const Icon(Icons.image, color: Colors.grey, size: 40),
+                                        child: const Icon(Icons.image,
+                                            color: Colors.grey, size: 40),
                                       ),
                               ),
                             ),
-                            
-                            // Informations textuelles en bas de carte
                             Padding(
                               padding: const EdgeInsets.all(10),
                               child: Column(
@@ -198,13 +209,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(
-                                    place.category,
-                                    style: const TextStyle(
-                                      color: Color(0xFF5E8C61),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  // Badge catégorie avec icône
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        _iconForCategory(place.category),
+                                        size: 12,
+                                        color: const Color(0xFF5E8C61),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          place.category,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0xFF5E8C61),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -221,5 +247,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ],
       ),
     );
+  }
+
+  // Icône adaptée selon la catégorie
+  IconData _iconForCategory(String category) {
+    final cat = category.toLowerCase();
+    if (cat.contains('naturel') || cat.contains('parc')) {
+      return Icons.park_rounded;
+    } else if (cat.contains('sacre')) {
+      return Icons.brightness_5_rounded;
+    } else if (cat.contains('historique')) {
+      return Icons.account_balance_rounded;
+    }
+    return Icons.place_rounded;
   }
 }

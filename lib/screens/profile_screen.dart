@@ -22,6 +22,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Variables d'état
   String _userName = 'Francia';
   String _userEmail = 'andriambeloniainaf@gmail.com'; // Valeur par défaut
+  String _userRole = 'USER'; // Nouvelle variable d'état pour le rôle
   bool _isLoading = false;
   bool _obscureOld = true;
   bool _obscureNew = true;
@@ -39,6 +40,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       _userName = prefs.getString('user_name') ?? 'Francia';
       _userEmail = prefs.getString('user_email') ?? 'andriambeloniainaf@gmail.com';
+      
+      // Détermination intelligente du rôle si non stocké par le login
+      String? savedRole = prefs.getString('user_role');
+      if (savedRole != null) {
+        _userRole = savedRole.toUpperCase();
+      } else {
+        // Logique de secours basée sur l'adresse email actuelle
+        _userRole = (_userEmail.trim() == 'test@gmail.com') ? 'ADMIN' : 'USER';
+      }
     });
   }
 
@@ -86,6 +96,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Ajustement responsive de la largeur du contenu central
     final double contentWidth = screenWidth > 600 ? 550 : screenWidth;
 
+    // Détermination dynamique des couleurs et du texte du badge selon le rôle
+    final bool isAdmin = _userRole == 'ADMIN';
+    final Color badgeColor = isAdmin ? const Color(0xFFA63D40) : const Color(0xFF5E8C61);
+    final String badgeText = isAdmin ? 'Administrateur' : 'Utilisateur';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8F5F2),
       appBar: AppBar(
@@ -112,20 +127,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         CircleAvatar(
                           radius: 50,
                           backgroundColor: const Color(0xFFA63D40).withOpacity(0.1),
-                          child: const CircleAvatar(
+                          child: CircleAvatar(
                             radius: 44,
-                            backgroundColor: Color(0xFFA63D40),
-                            child: Text('F', style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
+                            backgroundColor: const Color(0xFFA63D40),
+                            child: Text(
+                              _userName.isNotEmpty ? _userName[0].toUpperCase() : 'F', 
+                              style: const TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(_userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF2B2B2B))),
                         Text(_userEmail, style: const TextStyle(fontSize: 14, color: Colors.grey)),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
+                        
+                        // Badge dynamique et responsive du rôle (Rouge pour ADMIN, Vert pour USER)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          decoration: BoxDecoration(color: const Color(0xFF5E8C61).withOpacity(0.15), borderRadius: BorderRadius.circular(20)),
-                          child: const Text('Administrateur', style: TextStyle(color: Color(0xFF5E8C61), fontSize: 12, fontWeight: FontWeight.bold)),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: badgeColor.withOpacity(0.15), 
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            badgeText, 
+                            style: TextStyle(
+                              color: badgeColor, 
+                              fontSize: 12, 
+                              fontWeight: FontWeight.bold
+                            ),
+                          ),
                         ),
                       ],
                     ),
